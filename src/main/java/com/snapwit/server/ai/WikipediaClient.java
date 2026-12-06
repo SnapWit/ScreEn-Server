@@ -41,7 +41,7 @@ public class WikipediaClient implements ArticleSource {
             long revId = page.at("/revisions/0/revid").asLong(0);
             String url = "https://ko.wikipedia.org/w/index.php?title="
                 + URLEncoder.encode(title.replace(' ', '_'), StandardCharsets.UTF_8) + (revId > 0 ? "&oldid=" + revId : "");
-            return Optional.of(new Article(title, url, "ko.wikipedia.org",
+            return Optional.of(new Article(title, url, "wikipedia.org",
                 text.length() > MAX_CHARS ? text.substring(0, MAX_CHARS) : text));
         } catch (Exception e) {
             return Optional.empty();
