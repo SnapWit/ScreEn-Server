@@ -1,0 +1,6 @@
+.gradle/
+build/
+.idea/
+*.iml
+.env
+application-local.yml

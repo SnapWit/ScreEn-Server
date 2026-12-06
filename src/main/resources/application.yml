@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: snapwit-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/snapwit}
+    username: ${DB_USER:snapwit}
+    password: ${DB_PASSWORD:snapwit}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+snapwit:
+  jwt:
+    # 32바이트 이상. 운영에서는 반드시 환경변수로 교체
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret}
+    access-ttl-minutes: 60
+    refresh-ttl-days: 30
+  google:
+    # Flutter google_sign_in 의 serverClientId (Web 클라이언트 ID)
+    client-id: ${GOOGLE_CLIENT_ID:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
