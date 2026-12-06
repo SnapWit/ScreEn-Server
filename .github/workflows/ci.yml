@@ -1,0 +1,55 @@
+name: CI
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: 빌드와 테스트
+        run: ./gradlew --no-daemon build
+      - name: 도커 이미지 빌드 확인
+        run: docker build -t snapwit-server:ci .
+
+  migrate:
+    # Flyway 스키마가 진짜 PostgreSQL 에서 적용되고 앱이 뜨는지 확인
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: snapwit
+          POSTGRES_PASSWORD: snapwit
+          POSTGRES_DB: snapwit
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U snapwit" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: 앱을 띄워 헬스 확인
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/snapwit
+          JWT_SECRET: ci-only-secret-ci-only-secret-ci-only
+        run: |
+          ./gradlew --no-daemon bootJar -x test
+          java -jar build/libs/*.jar > app.log 2>&1 &
+          for i in $(seq 1 40); do
+            curl -sf localhost:8080/actuator/health | grep -q UP && echo "UP" && exit 0
+            sleep 3
+          done
+          cat app.log
+          exit 1

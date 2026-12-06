@@ -1,0 +1,40 @@
+# 로컬 개발·시험용: `docker compose up --build` 하면 DB와 서버가 함께 떠요.
+# 값은 .env 에서 읽어요(.env.example 을 복사해서 채우기).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${DB_USER:-snapwit}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-snapwit}
+      POSTGRES_DB: snapwit
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-snapwit} -d snapwit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/snapwit
+      DB_USER: ${DB_USER:-snapwit}
+      DB_PASSWORD: ${DB_PASSWORD:-snapwit}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 을 .env 에 넣어 주세요}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      LINK_CHECK_ENABLED: ${LINK_CHECK_ENABLED:-false}
+      AUTO_GENERATE_ENABLED: ${AUTO_GENERATE_ENABLED:-false}
+
+volumes:
+  dbdata:
