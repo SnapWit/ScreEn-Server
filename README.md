@@ -3,13 +3,22 @@
 Flutter 앱(SnapWit)의 백엔드. Notion의 서버 ERD / API 명세서 기준. Java 21, Spring Boot 3.4, PostgreSQL, Flyway.
 
 ## 실행
+**Docker로 한 번에** (권장)
 ```
-# PostgreSQL을 하나 띄우고 (예: docker run -e POSTGRES_PASSWORD=snapwit -e POSTGRES_USER=snapwit -e POSTGRES_DB=snapwit -p 5432:5432 postgres:16)
-export GOOGLE_CLIENT_ID=<Web 클라이언트 ID>   # Flutter google_sign_in 의 serverClientId와 같은 값
-export JWT_SECRET=<32자 이상 랜덤 문자열>
+cp .env.example .env     # JWT_SECRET 등을 채우기
+docker compose up --build
+```
+DB(PostgreSQL 16)와 서버가 같이 떠요. 확인: `curl localhost:8080/actuator/health`
+
+**직접 실행**
+```
+# PostgreSQL을 따로 띄우고 환경변수로 연결 정보를 넣은 뒤
 ./gradlew bootRun
 ```
-DB는 Supabase Postgres를 써도 돼요. `DB_URL`, `DB_USER`, `DB_PASSWORD`만 바꾸면 됩니다.
+환경변수 목록은 `.env.example` 에 있어요. DB는 Supabase Postgres를 써도 되고 `DB_URL`, `DB_USER`, `DB_PASSWORD`만 바꾸면 돼요.
+
+## CI
+PR과 develop·main 푸시마다 GitHub Actions가 돌아요: 빌드·테스트, 도커 이미지 빌드, 진짜 PostgreSQL에 마이그레이션을 적용하고 앱이 뜨는지 확인.
 
 ## 구조
 - `auth/` Google ID 토큰 검증 → 서버 JWT(HS256) 발급
