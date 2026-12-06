@@ -4,6 +4,7 @@ import com.snapwit.server.card.CardDtos.*;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -32,6 +33,31 @@ public class CardController {
                   @RequestParam(required = false) String cursor,
                   @RequestParam(defaultValue = "20") int limit) {
         return service.feed(categories, cursor, limit);
+    }
+
+    @GetMapping("/cards/recommended")
+    ResponseEntity<CardSummary> recommended(@RequestParam(required = false) List<Integer> categories) {
+        CardSummary c = service.recommended(categories);
+        return c == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(c);
+    }
+
+    @GetMapping("/cards/trending")
+    List<CardSummary> trending(@RequestParam(defaultValue = "10") int limit) { return service.trending(limit); }
+
+    @GetMapping("/cards/top-liked")
+    List<CardSummary> topLiked(@RequestParam(defaultValue = "week") String period,
+                               @RequestParam(defaultValue = "10") int limit) {
+        return service.topLiked(period, limit);
+    }
+
+    @GetMapping("/cards/search")
+    List<CardSummary> search(@RequestParam String q, @RequestParam(defaultValue = "20") int limit) {
+        return service.search(q, limit);
+    }
+
+    @GetMapping("/cards/{id}/related")
+    List<CardSummary> related(@PathVariable UUID id, @RequestParam(defaultValue = "10") int limit) {
+        return service.related(id, limit);
     }
 
     @GetMapping("/cards/{id}")
