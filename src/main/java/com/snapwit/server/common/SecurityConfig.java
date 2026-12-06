@@ -16,22 +16,27 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import com.snapwit.server.admin.AdminKeyFilter;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, AdminKeyFilter adminKeyFilter) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/actuator/health", "/api/v1/auth/**").permitAll()
+                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 // 게스트 가능한 읽기 API (명세서의 "게스트 가능")
                 .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/cards", "/api/v1/cards/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/cards/*/view").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/quiz/today").permitAll()
                 .anyRequest().authenticated())
+            .addFilterBefore(adminKeyFilter, BearerTokenAuthenticationFilter.class)
             .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
         return http.build();
     }
@@ -49,5 +54,13 @@ public class SecurityConfig {
     @Bean
     JwtDecoder jwtDecoder(JwtProperties p) {
         return NimbusJwtDecoder.withSecretKey(key(p)).macAlgorithm(MacAlgorithm.HS256).build();
+    }
+
+    /** 보안 체인 안에서만 돌게 하고, 서블릿 필터로 한 번 더 등록되지 않게 한다. */
+    @Bean
+    FilterRegistrationBean<AdminKeyFilter> adminKeyFilterRegistration(AdminKeyFilter f) {
+        FilterRegistrationBean<AdminKeyFilter> r = new FilterRegistrationBean<>(f);
+        r.setEnabled(false);
+        return r;
     }
 }
