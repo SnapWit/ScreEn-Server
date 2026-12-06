@@ -34,7 +34,7 @@ public class SecurityConfig {
                 // 게스트 가능한 읽기 API (명세서의 "게스트 가능")
                 .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/cards", "/api/v1/cards/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/cards/*/view").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/quiz/today").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/quiz/today", "/api/v1/sources").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(adminKeyFilter, BearerTokenAuthenticationFilter.class)
             .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
