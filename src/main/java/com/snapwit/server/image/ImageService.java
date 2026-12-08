@@ -40,7 +40,7 @@ public class ImageService {
     private static final long MAX_PIXELS = 60_000_000L;
     private static final Duration RETRY_AFTER = Duration.ofMinutes(10);
     /** 사용 조건을 확인할 수 있는 곳의 파일 서버만 받는다. */
-    private static final List<String> HOSTS = List.of("upload.wikimedia.org", "images-assets.nasa.gov",
+    private static final List<String> HOSTS = List.of("upload.wikimedia.org", "thumb.wikimedia.org", "images-assets.nasa.gov",
         "images-api.nasa.gov", "science.nasa.gov", "assets.science.nasa.gov", "www.museum.go.kr");
 
     private final JdbcClient jdbc;
