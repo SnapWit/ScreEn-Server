@@ -46,6 +46,29 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     Created createCard(@RequestBody AdminDtos.CardBody b) { return new Created(cards.createCard(b)); }
 
+    /** 카드 내용을 통째로 다시 쓴다(본문·출처 보강용). 이미지는 건드리지 않는다. */
+    @PutMapping("/cards/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void updateCard(@PathVariable UUID id, @RequestBody AdminDtos.CardBody b) { cards.updateCard(id, b); }
+
+    /** 대표 이미지 주소와 작가·라이선스를 넣는다. imageUrl을 비우면 이미지를 뺀다. */
+    @PutMapping("/cards/{id}/image")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setImage(@PathVariable UUID id, @RequestBody AdminDtos.ImageBody b) { cards.setImage(id, b); }
+
+    /** 깨짐으로 표시된 이미지와 신고 수. 교체가 필요한 카드 목록이다. */
+    @GetMapping("/image-reports")
+    List<Object> imageReports() {
+        return jdbc.sql("""
+            select c.id, c.title, c.image_url, c.image_broken,
+                   (select count(*) from image_reports r where r.card_id = c.id) as reports
+            from cards c
+            where c.image_broken or exists (select 1 from image_reports r where r.card_id = c.id)
+            order by c.image_broken desc, reports desc""")
+            .query((rs, i) -> (Object) java.util.Map.of("cardId", rs.getObject(1, UUID.class), "title", rs.getString(2),
+                "imageUrl", String.valueOf(rs.getString(3)), "broken", rs.getBoolean(4), "reports", rs.getLong(5))).list();
+    }
+
     @PostMapping("/quizzes")
     @ResponseStatus(HttpStatus.CREATED)
     Created createQuiz(@RequestBody AdminDtos.QuizBody b) { return new Created(cards.createQuiz(b)); }

@@ -19,6 +19,11 @@ public class Card {
     @Column(name = "view_count") private int viewCount;
     @Column(name = "like_count") private int likeCount;
     @Column(name = "created_at") private Instant createdAt;
+    @Column(name = "image_url") private String imageUrl;
+    @Column(name = "image_author") private String imageAuthor;
+    @Column(name = "image_license") private String imageLicense;
+    @Column(name = "image_source_url") private String imageSourceUrl;
+    @Column(name = "image_broken") private boolean imageBroken;
 
     protected Card() {}
 
@@ -34,4 +39,9 @@ public class Card {
     public int getViewCount() { return viewCount; }
     public int getLikeCount() { return likeCount; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getImageUrl() { return imageUrl; }
+    public String getImageAuthor() { return imageAuthor; }
+    public String getImageLicense() { return imageLicense; }
+    public String getImageSourceUrl() { return imageSourceUrl; }
+    public boolean isImageBroken() { return imageBroken; }
 }
