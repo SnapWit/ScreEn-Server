@@ -53,7 +53,15 @@ public class CardService {
     public CardDetail detail(UUID id, UUID userIdOrNull) {
         Card c = cards.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "카드를 찾을 수 없습니다"));
         boolean liked = userIdOrNull != null && likes.existsByUserIdAndCardId(userIdOrNull, id);
-        return new CardDetail(CardSummary.of(c), c.getBody(), liked);
+        List<String> tags = jdbc.sql("""
+            select t.name from card_tags ct join tags t on t.id = ct.tag_id
+            where ct.card_id = :id order by t.name""").param("id", id).query(String.class).list();
+        List<SourceInfo> sources = jdbc.sql("""
+            select s.name, s.domain, cs.url, cs.title from card_sources cs join sources s on s.id = cs.source_id
+            where cs.card_id = :id order by cs.url""").param("id", id)
+            .query((rs, n) -> new SourceInfo(rs.getString("name"), rs.getString("domain"), rs.getString("url"), rs.getString("title")))
+            .list();
+        return new CardDetail(CardSummary.of(c), c.getBody(), liked, tags, sources);
     }
 
     @Transactional

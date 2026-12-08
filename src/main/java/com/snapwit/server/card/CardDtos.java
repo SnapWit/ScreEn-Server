@@ -19,5 +19,7 @@ public final class CardDtos {
 
     public record CardPage(List<CardSummary> items, String nextCursor) {}
 
-    public record CardDetail(CardSummary card, String body, boolean liked) {}
+    public record SourceInfo(String name, String domain, String url, String title) {}
+
+    public record CardDetail(CardSummary card, String body, boolean liked, List<String> tags, List<SourceInfo> sources) {}
 }
