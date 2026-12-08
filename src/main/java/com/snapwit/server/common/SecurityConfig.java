@@ -33,7 +33,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 // 게스트 가능한 읽기 API (명세서의 "게스트 가능")
                 .requestMatchers(HttpMethod.GET, "/api/v1/categories", "/api/v1/cards", "/api/v1/cards/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/cards/*/view").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/cards/*/view", "/api/v1/cards/*/image-report").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/quiz/today", "/api/v1/sources").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(adminKeyFilter, BearerTokenAuthenticationFilter.class)

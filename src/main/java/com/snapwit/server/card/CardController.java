@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.*;
 public class CardController {
     private final CardService service;
     private final CategoryRepository categories;
+    private final ImageReportService imageReports;
 
-    public CardController(CardService service, CategoryRepository categories) {
+    public CardController(CardService service, CategoryRepository categories, ImageReportService imageReports) {
+        this.imageReports = imageReports;
         this.service = service;
         this.categories = categories;
     }
@@ -63,6 +65,15 @@ public class CardController {
     @GetMapping("/cards/{id}")
     CardDetail detail(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return service.detail(id, jwt == null ? null : UUID.fromString(jwt.getSubject()));
+    }
+
+    /** 앱이 이미지를 못 불러왔을 때 알린다. 서버가 주소를 직접 확인해서 정말 깨졌을 때만 깨짐으로 표시한다. */
+    @PostMapping("/cards/{id}/image-report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reportImage(@PathVariable UUID id, jakarta.servlet.http.HttpServletRequest req) {
+        String fwd = req.getHeader("X-Forwarded-For");
+        String ip = fwd != null && !fwd.isBlank() ? fwd.split(",")[0].trim() : req.getRemoteAddr();
+        imageReports.report(id, ip);
     }
 
     @PostMapping("/cards/{id}/view")
