@@ -24,8 +24,11 @@ services:
         condition: service_healthy
     ports:
       - "${SERVER_PORT:-8080}:8080"
+    volumes:
+      - images:/data/images
     environment:
       DB_URL: jdbc:postgresql://db:5432/snapwit
+      IMAGE_DIR: /data/images
       DB_USER: ${DB_USER:-snapwit}
       DB_PASSWORD: ${DB_PASSWORD:-snapwit}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 을 .env 에 넣어 주세요}
@@ -38,3 +41,4 @@ services:
 
 volumes:
   dbdata:
+  images:

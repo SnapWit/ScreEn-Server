@@ -13,6 +13,8 @@ spring:
     enabled: true
 
 snapwit:
+  images:
+    dir: ${IMAGE_DIR:./data/images}
   jwt:
     # 32바이트 이상. 운영에서는 반드시 환경변수로 교체
     secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret}

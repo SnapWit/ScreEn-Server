@@ -9,7 +9,8 @@ RUN ./gradlew --no-daemon -q bootJar -x test
 
 # 실행 단계: JRE만, 일반 사용자로 실행
 FROM eclipse-temurin:21-jre
-RUN useradd --system --uid 10001 snapwit
+RUN useradd --system --uid 10001 snapwit \
+  && mkdir -p /data/images && chown snapwit /data/images
 WORKDIR /app
 COPY --from=build /app/build/libs/*.jar app.jar
 USER snapwit

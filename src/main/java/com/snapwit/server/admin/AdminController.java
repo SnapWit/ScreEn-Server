@@ -2,6 +2,7 @@ package com.snapwit.server.admin;
 
 import com.snapwit.server.ai.CardGenerationService;
 import com.snapwit.server.common.ApiException;
+import com.snapwit.server.image.ImageService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -18,12 +19,35 @@ public class AdminController {
     private final JdbcClient jdbc;
     private final AdminCardService cards;
     private final CardGenerationService generation;
+    private final ImageService images;
 
-    public AdminController(JdbcClient jdbc, AdminCardService cards, CardGenerationService generation) {
+    public AdminController(JdbcClient jdbc, AdminCardService cards, CardGenerationService generation,
+                           ImageService images) {
         this.jdbc = jdbc;
         this.cards = cards;
         this.generation = generation;
+        this.images = images;
     }
+
+    record ImageBody(String url, String sourceUrl, String author, String license) {}
+
+    /** 원본 이미지를 받아 줄여서 저장한다. 사용 조건을 확인한 이미지만 넣는다. */
+    @PutMapping("/cards/{id}/image")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setImage(@PathVariable UUID id, @RequestBody ImageBody b) {
+        images.set(id, b.url(), b.sourceUrl(), b.author(), b.license());
+    }
+
+    /** 다시 받지 못해 교체가 필요한 카드 */
+    @GetMapping("/images/broken")
+    List<UUID> brokenImages() {
+        return jdbc.sql("select id from cards where image_status = 'needs_replace'").query(UUID.class).list();
+    }
+
+    /** 카드 내용과 태그·출처를 통째로 바꾼다. 조회·좋아요·퀴즈는 그대로. */
+    @PutMapping("/cards/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void updateCard(@PathVariable UUID id, @RequestBody AdminDtos.CardBody b) { cards.updateCard(id, b); }
 
     record GenerateBody(String topic, Integer categoryId) {}
 
