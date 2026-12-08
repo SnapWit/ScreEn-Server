@@ -54,7 +54,11 @@ public class CardGenerationService {
             - 출처 글에 없는 사실은 쓰지 마. 문장을 그대로 베끼지 말고 새로 풀어 써.
             - 개인 건강 조언(복용·치료 권유 등)은 쓰지 마.
             - summary는 정확히 3개의 짧은 문장.
-            - shortBody는 300~500자, point는 40자 안팎의 한 문장, body는 1000~2000자이고 소제목을 포함해.
+            - shortBody는 300~500자, point는 40자 안팎의 한 문장, body는 1000~2000자야.
+            - body 표기 규칙: 문단은 빈 줄 없이 줄바꿈으로 나누고, 한 문단은 문장 1~2개로 짧게 써.
+              첫 문단은 핵심을 한 문장으로 말하는 리드야. 내용이 바뀌는 곳은 '## 소제목' 줄로 나눠(2~3개).
+              핵심 용어는 **굵게** 표시(문단당 1개 이하). 꼭 기억할 내용 한 곳은 '> ' 로 시작하는 줄로 써.
+              shortBody에는 ## 와 > 를 쓰지 말고, **굵게**만 가끔 써.
             - tags는 관련 키워드 3~5개.
             - quizzes는 정확히 2개: 하나는 type "ox"(answerOx에 true/false), 하나는 type "short"(answers에 정답 문자열 배열, hint 포함).
               각 퀴즈에 question, shortTitle(15자 이내), explanation을 넣어.
