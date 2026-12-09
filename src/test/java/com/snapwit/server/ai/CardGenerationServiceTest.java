@@ -10,7 +10,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class CardGenerationServiceTest {
-    private static final String LONG = "가".repeat(400);
+    private static final String LONG = "가".repeat(1300);
 
     private static CardGenerationService service(String aiJson) {
         ArticleSource src = t -> Optional.of(new ArticleSource.Article(t, "https://ko.wikipedia.org/w/index.php?title=" + t,
@@ -20,7 +20,7 @@ class CardGenerationServiceTest {
     }
 
     private static String json(String summary, String quizzes) {
-        return "{\"title\":\"문어\",\"summary\":" + summary + ",\"shortBody\":\"짧\",\"point\":\"p\",\"body\":\"" + LONG
+        return "{\"title\":\"문어\",\"summary\":" + summary + ",\"shortBody\":\"" + "나".repeat(600) + "\",\"point\":\"p\",\"body\":\"" + LONG
             + "\",\"tags\":[\"동물\"],\"quizzes\":" + quizzes + "}";
     }
 
@@ -33,6 +33,14 @@ class CardGenerationServiceTest {
         assertEquals(3, d.summary().size());
         assertEquals(2, d.quizzes().size());
         assertTrue(d.quizzes().get(0).answerOx());
+    }
+
+    @Test
+    void rejectsTooShortBodies() {
+        String shortBody = json("[\"a\",\"b\",\"c\"]", OK_QUIZZES).replace("\"body\":\"" + LONG, "\"body\":\"" + "가".repeat(200));
+        assertThrows(ApiException.class, () -> service("").parse(shortBody));
+        String shortShort = json("[\"a\",\"b\",\"c\"]", OK_QUIZZES).replace("나".repeat(600), "나".repeat(100));
+        assertThrows(ApiException.class, () -> service("").parse(shortShort));
     }
 
     @Test
