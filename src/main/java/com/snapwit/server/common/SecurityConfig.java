@@ -12,7 +12,11 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -25,7 +29,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, AdminKeyFilter adminKeyFilter) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, AdminKeyFilter adminKeyFilter, JwtDecoder decoder) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
@@ -37,8 +41,26 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/quiz/today", "/api/v1/sources").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(adminKeyFilter, BearerTokenAuthenticationFilter.class)
-            .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
+            .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()).bearerTokenResolver(lenientResolver(decoder)));
         return http.build();
+    }
+
+    /**
+     * 만료됐거나 잘못된 토큰은 없는 것으로 본다. 게스트가 열 수 있는 공개 API는 그대로 응답하고,
+     * 로그인이 필요한 API는 인증 없음으로 401이 된다. 리프레시 토큰은 API 인증에 쓰지 못한다.
+     */
+    public static BearerTokenResolver lenientResolver(JwtDecoder decoder) {
+        DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+        return request -> {
+            String token = delegate.resolve(request);
+            if (token == null) return null;
+            try {
+                Jwt jwt = decoder.decode(token);
+                return "refresh".equals(jwt.getClaimAsString("typ")) ? null : token;
+            } catch (JwtException e) {
+                return null;
+            }
+        };
     }
 
     private static SecretKey key(JwtProperties p) {
