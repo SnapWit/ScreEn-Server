@@ -27,6 +27,12 @@ public class QuizController {
         return service.attempt(uid(jwt), id, req.answer());
     }
 
+    /** 게스트도 채점만 받을 수 있다. 기록과 일일 횟수는 로그인 사용자의 attempt에서만 쌓는다. */
+    @PostMapping("/quiz/{id}/check")
+    CheckResult check(@PathVariable UUID id, @RequestBody AttemptRequest req) {
+        return service.check(id, req.answer());
+    }
+
     @PostMapping("/quiz/reward")
     Today reward(@AuthenticationPrincipal Jwt jwt) { return service.claimReward(uid(jwt)); }
 
