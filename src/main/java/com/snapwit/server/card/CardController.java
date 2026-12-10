@@ -76,6 +76,15 @@ public class CardController {
         imageReports.report(id, ip);
     }
 
+    /** 본문 이미지(n번)를 못 불러왔을 때 알린다. */
+    @PostMapping("/cards/{id}/images/{n}/report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reportBodyImage(@PathVariable UUID id, @PathVariable int n, jakarta.servlet.http.HttpServletRequest req) {
+        String fwd = req.getHeader("X-Forwarded-For");
+        String ip = fwd != null && !fwd.isBlank() ? fwd.split(",")[0].trim() : req.getRemoteAddr();
+        imageReports.reportBody(id, n, ip);
+    }
+
     @PostMapping("/cards/{id}/view")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void view(@PathVariable UUID id) { service.view(id); }

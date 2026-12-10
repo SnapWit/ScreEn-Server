@@ -87,6 +87,35 @@ public class AdminCardService {
         jdbc.sql("delete from image_reports where card_id = :id").param("id", id).update();
     }
 
+    static final java.util.Set<String> IMAGE_HOSTS = java.util.Set.of("upload.wikimedia.org");
+
+    /** 본문 이미지(n번)를 넣거나 바꾼다. 허용된 도메인의 https 주소와 작가, 라이선스가 있어야 한다. */
+    @Transactional
+    public void setBodyImage(UUID id, int n, ImageBody b) {
+        if (n < 1 || n > 4) throw new ApiException(HttpStatus.BAD_REQUEST, "이미지 번호는 1~4예요");
+        String url = b.imageUrl() == null ? "" : b.imageUrl().trim();
+        String host;
+        try { host = java.net.URI.create(url).getHost(); } catch (IllegalArgumentException e) { host = null; }
+        if (!url.startsWith("https://") || host == null || !IMAGE_HOSTS.contains(host))
+            throw new ApiException(HttpStatus.BAD_REQUEST, "허용된 도메인의 https 주소가 필요해요: " + IMAGE_HOSTS);
+        if (b.author() == null || b.author().isBlank() || b.license() == null || b.license().isBlank())
+            throw new ApiException(HttpStatus.BAD_REQUEST, "작가와 라이선스가 필요해요");
+        if (jdbc.sql("select count(*) from cards where id = :id").param("id", id).query(Integer.class).single() == 0)
+            throw new ApiException(HttpStatus.NOT_FOUND, "카드를 찾을 수 없습니다");
+        jdbc.sql("""
+            insert into card_images (card_id, n, url, author, license, source_url) values (:id, :n, :u, :a, :l, :s)
+            on conflict (card_id, n) do update set url = :u, author = :a, license = :l, source_url = :s,
+              broken = false, checked_at = null""")
+            .param("id", id).param("n", n).param("u", url).param("a", b.author().trim()).param("l", b.license().trim())
+            .param("s", b.sourceUrl()).update();
+        jdbc.sql("delete from card_image_reports where card_id = :id and n = :n").param("id", id).param("n", n).update();
+    }
+
+    @Transactional
+    public void deleteBodyImage(UUID id, int n) {
+        jdbc.sql("delete from card_images where card_id = :id and n = :n").param("id", id).param("n", n).update();
+    }
+
     @Transactional
     public UUID createQuiz(QuizBody b) {
         boolean ox = "ox".equals(b.type());

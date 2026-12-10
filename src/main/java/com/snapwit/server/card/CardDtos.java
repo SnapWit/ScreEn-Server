@@ -28,5 +28,9 @@ public final class CardDtos {
 
     public record SourceInfo(String name, String domain, String url, String title) {}
 
-    public record CardDetail(CardSummary card, String body, boolean liked, List<String> tags, List<SourceInfo> sources) {}
+    /** 본문 중간 이미지. 본문의 [[img:N|캡션]]이 n으로 이 항목을 가리킨다. */
+    public record BodyImage(int n, String url, String author, String license, String sourceUrl) {}
+
+    public record CardDetail(CardSummary card, String body, boolean liked, List<String> tags, List<SourceInfo> sources,
+                             List<BodyImage> images) {}
 }
