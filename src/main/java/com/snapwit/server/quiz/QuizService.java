@@ -29,9 +29,11 @@ public class QuizService {
     /** 정답은 내려주지 않는다. 판정은 서버가 한다(Notion 미정 항목을 서버 판정으로 잠정 결정). */
     public record QuizView(UUID id, UUID cardId, String type, String question, String shortTitle, String hint) {}
     public record Today(int limit, int solved, boolean rewardClaimed, List<QuizView> quizzes) {}
-    public record AttemptResult(boolean correct, String correctAnswer, String explanation, int solved, int limit) {}
-    public record AttemptItem(UUID id, UUID quizId, String shortTitle, String question, String myAnswer,
-                              boolean correct, Instant solvedAt) {}
+    public record AttemptResult(boolean correct, String correctAnswer, String explanation, UUID cardId, int solved, int limit) {}
+    /** 게스트도 쓸 수 있는 채점 결과. 아무것도 저장하지 않는다. */
+    public record CheckResult(boolean correct, String correctAnswer, String explanation, UUID cardId) {}
+    public record AttemptItem(UUID id, UUID quizId, UUID cardId, String shortTitle, String question, String myAnswer,
+                              boolean correct, String correctAnswer, String explanation, Instant solvedAt) {}
 
     private record Daily(int solved, boolean rewarded) {}
 
@@ -61,10 +63,10 @@ public class QuizService {
         return new Today(limitOf(d), d.solved(), d.rewarded(), quizzes);
     }
 
-    private record Quiz(String type, Boolean answerOx, List<String> answers, String explanation) {}
+    private record Quiz(UUID cardId, String type, Boolean answerOx, List<String> answers, String explanation) {}
 
     private Quiz load(UUID id) {
-        return jdbc.sql("select type, answer_ox, answers, explanation from quizzes where id = :id").param("id", id)
+        return jdbc.sql("select card_id, type, answer_ox, answers, explanation from quizzes where id = :id").param("id", id)
             .query((rs, i) -> {
                 Array arr = rs.getArray("answers");
                 List<String> answers = null;
@@ -72,7 +74,7 @@ public class QuizService {
                     if (arr != null) answers = Arrays.asList((String[]) arr.getArray());
                 } catch (SQLException e) { throw new IllegalStateException(e); }
                 Boolean ox = (Boolean) rs.getObject("answer_ox");
-                return new Quiz(rs.getString("type"), ox, answers, rs.getString("explanation"));
+                return new Quiz(rs.getObject("card_id", UUID.class), rs.getString("type"), ox, answers, rs.getString("explanation"));
             }).optional().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "문제를 찾을 수 없습니다"));
     }
 
@@ -84,6 +86,18 @@ public class QuizService {
             return (a.equals("O") && Boolean.TRUE.equals(q.answerOx())) || (a.equals("X") && Boolean.FALSE.equals(q.answerOx()));
         }
         return q.answers().stream().anyMatch(x -> normalize(x).equals(normalize(answer)));
+    }
+
+    private static String shown(Quiz q) {
+        return "ox".equals(q.type()) ? (Boolean.TRUE.equals(q.answerOx()) ? "O" : "X") : String.join(", ", q.answers());
+    }
+
+    /** POST /quiz/{id}/check. 게스트용 채점: 저장도 횟수 차감도 하지 않는다. */
+    @Transactional(readOnly = true)
+    public CheckResult check(UUID quizId, String answer) {
+        if (answer == null || answer.isBlank()) throw new ApiException(HttpStatus.BAD_REQUEST, "답을 입력해 주세요");
+        Quiz q = load(quizId);
+        return new CheckResult(judge(q, answer), shown(q), q.explanation(), q.cardId());
     }
 
     /** POST /quiz/{id}/attempt */
@@ -106,8 +120,7 @@ public class QuizService {
         jdbc.sql("update quiz_daily set solved_count = solved_count + 1 where user_id = :u and day = :d")
             .param("u", uid).param("d", day).update();
         trim(uid);
-        String shown = "ox".equals(q.type()) ? (q.answerOx() ? "O" : "X") : String.join(", ", q.answers());
-        return new AttemptResult(correct, shown, q.explanation(), d.solved() + 1, limitOf(d));
+        return new AttemptResult(correct, shown(q), q.explanation(), q.cardId(), d.solved() + 1, limitOf(d));
     }
 
     private void trim(UUID uid) {
@@ -133,14 +146,25 @@ public class QuizService {
     @Transactional(readOnly = true)
     public List<AttemptItem> attempts(UUID uid, Boolean correct, int limit) {
         var sql = new StringBuilder("""
-            select a.id, a.quiz_id, q.short_title, q.question, a.my_answer, a.is_correct, a.solved_at
+            select a.id, a.quiz_id, q.card_id, q.short_title, q.question, a.my_answer, a.is_correct, a.solved_at,
+                   q.type, q.answer_ox, q.answers, q.explanation
             from quiz_attempts a join quizzes q on q.id = a.quiz_id where a.user_id = :u""");
         if (correct != null) sql.append(" and a.is_correct = :c");
         sql.append(" order by a.solved_at desc limit :n");
         var spec = jdbc.sql(sql.toString()).param("u", uid).param("n", Math.min(Math.max(limit, 1), 100));
         if (correct != null) spec = spec.param("c", correct);
-        return new ArrayList<>(spec.query((rs, i) -> new AttemptItem(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-            rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getTimestamp(7).toInstant())).list());
+        return new ArrayList<>(spec.query((rs, i) -> {
+            Quiz q;
+            try {
+                Array arr = rs.getArray(11);
+                List<String> answers = arr == null ? null : Arrays.asList((String[]) arr.getArray());
+                Boolean ox = (Boolean) rs.getObject(10);
+                q = new Quiz(rs.getObject(3, UUID.class), rs.getString(9), ox, answers, rs.getString(12));
+            } catch (SQLException e) { throw new IllegalStateException(e); }
+            return new AttemptItem(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), q.cardId(),
+                rs.getString(4), rs.getString(5), rs.getString(6), rs.getBoolean(7), shown(q), q.explanation(),
+                rs.getTimestamp(8).toInstant());
+        }).list());
     }
 
     @Transactional
