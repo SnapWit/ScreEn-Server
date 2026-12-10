@@ -21,10 +21,13 @@ public class CardGenerationService {
     private final ArticleSource articles;
     private final AdminCardService store;
     private final ObjectMapper mapper;
+    private final ImageSource images;
 
-    public CardGenerationService(TextGenerator ai, ArticleSource articles, AdminCardService store, ObjectMapper mapper) {
+    public CardGenerationService(TextGenerator ai, ArticleSource articles, ImageSource images, AdminCardService store,
+                                 ObjectMapper mapper) {
         this.ai = ai;
         this.articles = articles;
+        this.images = images;
         this.store = store;
         this.mapper = mapper;
     }
@@ -38,9 +41,15 @@ public class CardGenerationService {
         if (topic == null || topic.isBlank()) throw new ApiException(HttpStatus.BAD_REQUEST, "주제가 필요해요");
         var article = articles.find(topic.trim())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "출처 글을 찾지 못했어요: " + topic));
-        Draft d = parse(ai.generateJson(prompt(article)));
-        UUID cardId = store.createCard(new CardBody(categoryId, d.title, d.summary, d.shortBody, d.point, d.body, d.tags,
+        List<ImageSource.Candidate> candidates = images.find(article.title());
+        Draft d = parse(ai.generateJson(prompt(article, candidates)));
+        String body = keepUsedImages(d.body, candidates);
+        UUID cardId = store.createCard(new CardBody(categoryId, d.title, d.summary, d.shortBody, d.point, body, d.tags,
             List.of(new SourceRef(article.domain(), article.url(), article.title()))));
+        for (int n : usedImages(body)) {
+            var c = candidates.get(n - 1);
+            store.setBodyImage(cardId, n, new ImageBody(c.url(), c.author(), c.license(), c.sourceUrl()));
+        }
         List<UUID> quizIds = new ArrayList<>();
         for (QuizBody q : d.quizzes) {
             quizIds.add(store.createQuiz(new QuizBody(cardId, q.type(), q.question(), q.shortTitle(), q.answerOx(),
@@ -49,7 +58,47 @@ public class CardGenerationService {
         return new Result(cardId, quizIds);
     }
 
-    static String prompt(ArticleSource.Article a) {
+    private static final java.util.regex.Pattern IMG_LINE =
+        java.util.regex.Pattern.compile("^\\s*\\[\\[img:(\\d+)(?:\\|[^\\]]*)?\\]\\]\\s*$");
+
+    /** 본문에 남은 [[img:N|캡션]] 줄의 번호들. */
+    static List<Integer> usedImages(String body) {
+        List<Integer> out = new ArrayList<>();
+        for (String line : body.split("\n")) {
+            var m = IMG_LINE.matcher(line);
+            if (m.matches()) out.add(Integer.parseInt(m.group(1)));
+        }
+        return out;
+    }
+
+    /** AI가 후보에 없는 번호나 같은 번호를 또 쓰면 그 줄을 지운다. 사진은 글에 꼭 필요하지 않다. */
+    static String keepUsedImages(String body, List<ImageSource.Candidate> candidates) {
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        StringBuilder out = new StringBuilder();
+        for (String line : body.split("\n", -1)) {
+            var m = IMG_LINE.matcher(line);
+            if (m.matches()) {
+                int n = Integer.parseInt(m.group(1));
+                if (n < 1 || n > candidates.size() || !seen.add(n)) continue;
+            }
+            if (out.length() > 0) out.append('\n');
+            out.append(line);
+        }
+        return out.toString().replaceAll("\n{3,}", "\n\n");
+    }
+
+    static String imageRules(List<ImageSource.Candidate> cs) {
+        if (cs.isEmpty()) return "- 사용할 수 있는 사진이 없어. body에 [[img:...]] 줄을 쓰지 마.\n";
+        StringBuilder sb = new StringBuilder(
+            "- 아래 '후보 사진' 중 글 내용에 정말 어울리는 것만 body 중간에 넣어. 어울리는 게 없으면 하나도 넣지 마(글만 있어도 좋아).\n"
+            + "  넣을 때는 앞뒤에 빈 줄을 두고 한 줄에 '[[img:번호|캡션]]'만 써. 번호는 후보 번호만, 같은 번호는 한 번만 써.\n"
+            + "  캡션은 사진 설명에 있는 것만 25자 안팎으로 쓰고 없는 사실은 보태지 마. 작가, 라이선스는 캡션에 쓰지 마.\n"
+            + "  shortBody에는 사진 줄을 쓰지 마. 후보 사진:\n");
+        for (var c : cs) sb.append("  ").append(c.n()).append(") ").append(c.description()).append('\n');
+        return sb.toString();
+    }
+
+    static String prompt(ArticleSource.Article a, List<ImageSource.Candidate> cs) {
         return """
             너는 한국어 상식 카드 편집자야. 아래 '출처 글'만 근거로 카드 1장과 퀴즈 2개를 만들어.
 
@@ -65,7 +114,7 @@ public class CardGenerationService {
               첫 문단은 핵심을 한 문장으로 말하는 리드야. 내용이 바뀌는 곳은 '## 소제목' 줄로 나눠(2~3개).
               핵심 용어는 **굵게** 표시(문단당 1개 이하). 꼭 기억할 내용 한 곳은 '> ' 로 시작하는 줄로 써.
               shortBody에는 ## 와 > 를 쓰지 말고, **굵게**만 가끔 써.
-            - tags는 관련 키워드 3~5개.
+            %s- tags는 관련 키워드 3~5개.
             - quizzes는 정확히 2개: 하나는 type "ox"(answerOx에 true/false), 하나는 type "short"(answers에 정답 문자열 배열, hint 포함).
               각 퀴즈에 question, shortTitle(15자 이내), explanation을 넣어.
 
@@ -77,7 +126,7 @@ public class CardGenerationService {
             출처 제목: %s
             출처 글:
             %s
-            """.formatted(a.title(), a.text());
+            """.formatted(imageRules(cs), a.title(), a.text());
     }
 
     record Draft(String title, List<String> summary, String shortBody, String point, String body,
