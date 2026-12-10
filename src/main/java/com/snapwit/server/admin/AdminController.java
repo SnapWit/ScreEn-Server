@@ -56,6 +56,15 @@ public class AdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setImage(@PathVariable UUID id, @RequestBody AdminDtos.ImageBody b) { cards.setImage(id, b); }
 
+    /** 본문 이미지(n번, 1~4)를 넣거나 바꾼다. 본문에는 [[img:N|캡션]] 줄을 따로 써 둔다. */
+    @PutMapping("/cards/{id}/images/{n}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void setBodyImage(@PathVariable UUID id, @PathVariable int n, @RequestBody AdminDtos.ImageBody b) { cards.setBodyImage(id, n, b); }
+
+    @DeleteMapping("/cards/{id}/images/{n}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteBodyImage(@PathVariable UUID id, @PathVariable int n) { cards.deleteBodyImage(id, n); }
+
     /** 깨짐으로 표시된 이미지와 신고 수. 교체가 필요한 카드 목록이다. */
     @GetMapping("/image-reports")
     List<Object> imageReports() {

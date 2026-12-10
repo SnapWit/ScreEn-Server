@@ -61,7 +61,13 @@ public class CardService {
             where cs.card_id = :id order by cs.url""").param("id", id)
             .query((rs, n) -> new SourceInfo(rs.getString("name"), rs.getString("domain"), rs.getString("url"), rs.getString("title")))
             .list();
-        return new CardDetail(CardSummary.of(c), c.getBody(), liked, tags, sources);
+        List<BodyImage> images = jdbc.sql("""
+            select n, url, author, license, source_url from card_images
+            where card_id = :id and not broken order by n""").param("id", id)
+            .query((rs, i) -> new BodyImage(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)))
+            .list();
+        String body = BodyImages.stripMissing(c.getBody(), images.stream().map(BodyImage::n).collect(java.util.stream.Collectors.toSet()));
+        return new CardDetail(CardSummary.of(c), body, liked, tags, sources, images);
     }
 
     @Transactional

@@ -68,4 +68,21 @@ public class ImageReportService {
             return false; // 우리 쪽 네트워크 문제일 수 있어 깨짐으로 단정하지 않는다
         }
     }
+
+    /** 본문 이미지(n번) 신고. 대표 이미지와 같은 방식으로 서버가 직접 확인한다. */
+    public void reportBody(UUID cardId, int n, String ip) {
+        var row = jdbc.sql("""
+            select url, broken, checked_at is not null and checked_at > now() - make_interval(mins => :m)
+            from card_images where card_id = :id and n = :n""").param("id", cardId).param("n", n).param("m", RECHECK_MINUTES)
+            .query((rs, i) -> new Object[]{rs.getString(1), rs.getBoolean(2), rs.getBoolean(3)}).optional()
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "이미지를 찾을 수 없습니다"));
+        jdbc.sql("insert into card_image_reports (card_id, n, reporter) values (:c, :n, :r) on conflict do nothing")
+            .param("c", cardId).param("n", n).param("r", reporterKey(ip)).update();
+        if ((boolean) row[1] || (boolean) row[2]) return;
+        jdbc.sql("update card_images set checked_at = now() where card_id = :c and n = :n").param("c", cardId).param("n", n).update();
+        if (checkBroken((String) row[0])) {
+            jdbc.sql("update card_images set broken = true where card_id = :c and n = :n").param("c", cardId).param("n", n).update();
+            log.warn("본문 이미지 깨짐 표시: card={} n={}", cardId, n);
+        }
+    }
 }
