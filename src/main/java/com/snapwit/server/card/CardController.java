@@ -15,9 +15,12 @@ public class CardController {
     private final CardService service;
     private final CategoryRepository categories;
     private final ImageReportService imageReports;
+    private final CardReportService cardReports;
 
-    public CardController(CardService service, CategoryRepository categories, ImageReportService imageReports) {
+    public CardController(CardService service, CategoryRepository categories, ImageReportService imageReports,
+                          CardReportService cardReports) {
         this.imageReports = imageReports;
+        this.cardReports = cardReports;
         this.service = service;
         this.categories = categories;
     }
@@ -83,6 +86,17 @@ public class CardController {
         String fwd = req.getHeader("X-Forwarded-For");
         String ip = fwd != null && !fwd.isBlank() ? fwd.split(",")[0].trim() : req.getRemoteAddr();
         imageReports.reportBody(id, n, ip);
+    }
+
+    record CardReportBody(String reason, String note) {}
+
+    /** 카드 내용 신고: reason은 wrong(틀린 정보), inappropriate(부적절함), other. 로그인 없이 가능. */
+    @PostMapping("/cards/{id}/report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reportCard(@PathVariable UUID id, @RequestBody CardReportBody b, jakarta.servlet.http.HttpServletRequest req) {
+        String fwd = req.getHeader("X-Forwarded-For");
+        String ip = fwd != null && !fwd.isBlank() ? fwd.split(",")[0].trim() : req.getRemoteAddr();
+        cardReports.report(id, b.reason(), b.note(), ip);
     }
 
     @PostMapping("/cards/{id}/view")

@@ -88,4 +88,13 @@ class CardGenerationServiceTest {
         assertEquals("Kim", out.get(0).author());
         assertEquals("문어", out.get(0).description());
     }
+
+    @Test
+    void similarityDetectsCopiedText() {
+        String source = "문어는 심장이 세 개이며 두 개는 아가미로 피를 보내고 하나는 온몸으로 보낸다. ".repeat(3)
+            + "푸른 피에는 구리를 쓰는 헤모시아닌이 들어 있어서 차가운 물에서 산소를 나르기에 알맞다.";
+        assertTrue(TextSimilarity.overlap(source, source) > 0.95);
+        assertTrue(TextSimilarity.overlap("전혀 다른 이야기로 바닷속 생물의 몸 구조를 처음부터 다시 설명하는 아주 긴 새 문장입니다 그래서 겹치지 않아요", source) < 0.05);
+        assertEquals(0.0, TextSimilarity.overlap("짧음", source));
+    }
 }
