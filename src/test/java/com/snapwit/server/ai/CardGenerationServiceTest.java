@@ -97,4 +97,10 @@ class CardGenerationServiceTest {
         assertTrue(TextSimilarity.overlap("전혀 다른 이야기로 바닷속 생물의 몸 구조를 처음부터 다시 설명하는 아주 긴 새 문장입니다 그래서 겹치지 않아요", source) < 0.05);
         assertEquals(0.0, TextSimilarity.overlap("짧음", source));
     }
+
+    @Test
+    void longestRunFindsSharedStretch() {
+        assertEquals(8, TextSimilarity.longestRun("앞은 다르다 문어는 심장이 세 개 뒤도 다르다", "전혀 문어는 심장이 세 개 그리고"));
+        assertEquals(0, TextSimilarity.longestRun("", "abc"));
+    }
 }

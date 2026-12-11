@@ -26,4 +26,24 @@ public final class TextSimilarity {
         }
         return total == 0 ? 0 : (double) hit / total;
     }
+
+    /** 두 글에서 공백과 문장부호를 뺀 뒤 가장 길게 이어서 같은 부분의 글자 수. */
+    public static int longestRun(String text, String source) {
+        String t = squash(text), s = squash(source);
+        if (t.isEmpty() || s.isEmpty()) return 0;
+        int[] prev = new int[s.length() + 1];
+        int best = 0;
+        for (int i = 1; i <= t.length(); i++) {
+            int[] cur = new int[s.length() + 1];
+            char c = t.charAt(i - 1);
+            for (int j = 1; j <= s.length(); j++) {
+                if (c == s.charAt(j - 1)) {
+                    cur[j] = prev[j - 1] + 1;
+                    if (cur[j] > best) best = cur[j];
+                }
+            }
+            prev = cur;
+        }
+        return best;
+    }
 }
