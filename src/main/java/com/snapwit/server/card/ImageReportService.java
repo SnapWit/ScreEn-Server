@@ -29,7 +29,12 @@ public class ImageReportService {
     private final HttpClient http = HttpClient.newBuilder()
         .followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(5)).build();
 
-    public ImageReportService(JdbcClient jdbc) { this.jdbc = jdbc; }
+    private final org.springframework.beans.factory.ObjectProvider<BrokenImageListener> listener;
+
+    public ImageReportService(JdbcClient jdbc, org.springframework.beans.factory.ObjectProvider<BrokenImageListener> listener) {
+        this.jdbc = jdbc;
+        this.listener = listener;
+    }
 
     static boolean isBrokenStatus(int status) { return status == 404 || status == 410 || status == 403; }
 
@@ -83,6 +88,13 @@ public class ImageReportService {
         if (checkBroken((String) row[0])) {
             jdbc.sql("update card_images set broken = true where card_id = :c and n = :n").param("c", cardId).param("n", n).update();
             log.warn("본문 이미지 깨짐 표시: card={} n={}", cardId, n);
+            var l = listener.getIfAvailable();
+            if (l != null) {
+                java.util.concurrent.CompletableFuture.runAsync(() -> {
+                    try { l.onBodyImageBroken(cardId, n); }
+                    catch (Exception e) { log.warn("대체 사진 찾기 실패: card={} n={}: {}", cardId, n, e.toString()); }
+                });
+            }
         }
     }
 }
