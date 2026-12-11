@@ -30,4 +30,11 @@ class ImageReplaceServiceTest {
         assertNull(s.parsePick("oops", 3));
         assertEquals(1, s.parsePick("{\"pick\":2,\"caption\":\"x\"}", 3).index());
     }
+
+    @Test
+    void coverPromptListsCandidates() {
+        var c = new ImageSource.Candidate(1, "u", "a", "CC0", "s", "문어 사진");
+        String p = ImageReplaceService.coverPrompt("문어", "요약", java.util.List.of(c));
+        assertTrue(p.contains("1) 문어 사진") && p.contains("대표 사진"));
+    }
 }
