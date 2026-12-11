@@ -61,6 +61,13 @@ public class ImageReportService {
         if (checkBroken(url)) {
             jdbc.sql("update cards set image_broken = true where id = :id").param("id", cardId).update();
             log.warn("이미지 깨짐 표시: card={} url={}", cardId, url);
+            var l = listener.getIfAvailable();
+            if (l != null) {
+                java.util.concurrent.CompletableFuture.runAsync(() -> {
+                    try { l.onCoverImageBroken(cardId); }
+                    catch (Exception e) { log.warn("대표 사진 대체 실패: card={}: {}", cardId, e.toString()); }
+                });
+            }
         }
     }
 
