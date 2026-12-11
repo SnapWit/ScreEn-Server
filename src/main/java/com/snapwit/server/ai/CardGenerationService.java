@@ -32,6 +32,14 @@ public class CardGenerationService {
         this.mapper = mapper;
     }
 
+    /** 카드 글의 12글자 조각 중 출처 글에도 있는 비율이 이 값을 넘으면 베낀 것으로 본다. */
+    static final double MAX_OVERLAP = 0.3;
+    static final String RETRY_NOTE = "\n\n[다시 쓰기] 앞선 결과가 출처 글과 문장이 너무 비슷했어. 사실만 가져오고 문장은 완전히 새로 써서 JSON만 다시 출력해.\n";
+
+    static boolean tooSimilar(Draft d, String source) {
+        return TextSimilarity.overlap(d.body + "\n" + d.shortBody, source) > MAX_OVERLAP;
+    }
+
     static final int MIN_BODY = 1200;
     static final int MIN_SHORT_BODY = 500;
 
@@ -42,7 +50,13 @@ public class CardGenerationService {
         var article = articles.find(topic.trim())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "출처 글을 찾지 못했어요: " + topic));
         List<ImageSource.Candidate> candidates = images.find(article.title());
-        Draft d = parse(ai.generateJson(prompt(article, candidates)));
+        String prompt = prompt(article, candidates);
+        Draft d = parse(ai.generateJson(prompt));
+        if (tooSimilar(d, article.text())) {
+            d = parse(ai.generateJson(prompt + RETRY_NOTE));
+            if (tooSimilar(d, article.text()))
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "AI 글이 출처 글과 너무 비슷해서 저장하지 않았어요: " + topic);
+        }
         String body = keepUsedImages(d.body, candidates);
         UUID cardId = store.createCard(new CardBody(categoryId, d.title, d.summary, d.shortBody, d.point, body, d.tags,
             List.of(new SourceRef(article.domain(), article.url(), article.title()))));
