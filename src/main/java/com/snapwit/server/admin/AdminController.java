@@ -78,22 +78,6 @@ public class AdminController {
                 "imageUrl", String.valueOf(rs.getString(3)), "broken", rs.getBoolean(4), "reports", rs.getLong(5))).list();
     }
 
-    /** 내용 신고가 들어온 카드와 사유별 신고 수. 많이 신고된 순이다. */
-    @GetMapping("/card-reports")
-    List<Object> cardReports() {
-        return jdbc.sql("""
-            select c.id, c.title, count(*) as total,
-                   count(*) filter (where r.reason = 'wrong') as wrong,
-                   count(*) filter (where r.reason = 'inappropriate') as inappropriate,
-                   count(*) filter (where r.reason = 'other') as other,
-                   max(r.created_at) as latest
-            from card_reports r join cards c on c.id = r.card_id
-            group by c.id, c.title order by total desc, latest desc""")
-            .query((rs, i) -> (Object) java.util.Map.of("cardId", rs.getObject(1, UUID.class), "title", rs.getString(2),
-                "total", rs.getLong(3), "wrong", rs.getLong(4), "inappropriate", rs.getLong(5), "other", rs.getLong(6),
-                "latest", rs.getTimestamp(7).toInstant().toString())).list();
-    }
-
     @PostMapping("/quizzes")
     @ResponseStatus(HttpStatus.CREATED)
     Created createQuiz(@RequestBody AdminDtos.QuizBody b) { return new Created(cards.createQuiz(b)); }
