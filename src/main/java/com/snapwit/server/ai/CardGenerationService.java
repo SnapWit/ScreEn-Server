@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class CardGenerationService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CardGenerationService.class);
     private final TextGenerator ai;
     private final ArticleSource articles;
     private final AdminCardService store;
@@ -33,11 +34,17 @@ public class CardGenerationService {
     }
 
     /** 카드 글의 12글자 조각 중 출처 글에도 있는 비율이 이 값을 넘으면 베낀 것으로 본다. */
-    static final double MAX_OVERLAP = 0.3;
+    static final double MAX_OVERLAP = 0.15;
+    /** 출처 글과 이어서 같은 글자가 이만큼 넘으면(공백, 부호 제외) 한 문장을 그대로 옮긴 것으로 본다. 사람이 다시 쓴 카드 8장은 최대 28자였다. */
+    static final int MAX_RUN = 50;
     static final String RETRY_NOTE = "\n\n[다시 쓰기] 앞선 결과가 출처 글과 문장이 너무 비슷했어. 사실만 가져오고 문장은 완전히 새로 써서 JSON만 다시 출력해.\n";
 
     static boolean tooSimilar(Draft d, String source) {
-        return TextSimilarity.overlap(d.body + "\n" + d.shortBody, source) > MAX_OVERLAP;
+        String text = d.body + "\n" + d.shortBody;
+        double overlap = TextSimilarity.overlap(text, source);
+        int run = TextSimilarity.longestRun(text, source);
+        log.info("출처 글과의 유사도: 겹침 {}%, 최장 연속 일치 {}자 ({})", Math.round(overlap * 1000) / 10.0, run, d.title);
+        return overlap > MAX_OVERLAP || run > MAX_RUN;
     }
 
     static final int MIN_BODY = 1200;
